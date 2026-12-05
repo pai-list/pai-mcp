@@ -209,10 +209,11 @@ describe("MCP API Helpers & Protocol Handling", () => {
     it("should handle DID fallback to well-known when AxiomID lookup fails", async () => {
       const mockManifest = { name: "DID Agent" };
       global.fetch = vi.fn().mockImplementation(async (url: string) => {
-        if (url.includes("axiomid.app")) {
+        const host = new URL(url).hostname;
+        if (host === "axiomid.app" || host.endsWith(".axiomid.app")) {
           return { ok: false, status: 404, statusText: "Not Found" } as Response;
         }
-        if (url.includes("agent.org")) {
+        if (host === "agent.org") {
           return { ok: true, json: async () => mockManifest } as Response;
         }
         return { ok: false, status: 404 } as Response;
