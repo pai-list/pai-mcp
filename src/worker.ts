@@ -44,7 +44,7 @@ const PAGE_HTML = `<!doctype html>
 <title>PAI MCP Gateway — Impeccable Interactive Console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg-base: #030712;
@@ -59,8 +59,16 @@ const PAGE_HTML = `<!doctype html>
     --emerald-glow: #10b981;
     --purple-glow: #a855f7;
     --amber-warn: #f59e0b;
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Inter', 'Noto Sans Arabic', 'Noto Sans SC', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
     --font-mono: 'Fira Code', monospace;
+  }
+
+  body.aura-embed header {
+    display: none;
+  }
+
+  body.aura-embed main {
+    padding-top: 1.25rem;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -512,7 +520,7 @@ function selectTool(idx) {
 async function executeSelectedTool() {
   const tool = tools[selectedIndex];
   const outputBox = document.getElementById('execution-output');
-  outputBox.textContent = '⏳ Executing ' + tool.name + ' via JSON-RPC...\n';
+  outputBox.textContent = '⏳ Executing ' + tool.name + ' via JSON-RPC...\\n';
   
   const start = performance.now();
   try {
@@ -569,10 +577,12 @@ function copyMcpConfig() {
   });
 }
 
-function toggleLanguage() {
-  currentLang = currentLang === 'en' ? 'ar' : 'en';
+function applyLanguage(nextLang) {
+  currentLang = nextLang === 'ar' ? 'ar' : 'en';
+  document.documentElement.lang = currentLang;
   document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
-  document.getElementById('lang-toggle').textContent = currentLang === 'en' ? 'AR / العربية' : 'EN / English';
+  const toggle = document.getElementById('lang-toggle');
+  if (toggle) toggle.textContent = currentLang === 'en' ? 'AR / العربية' : 'EN / English';
 
   const t = i18n[currentLang];
   document.getElementById('hero-title').textContent = t.heroTitle;
@@ -585,6 +595,36 @@ function toggleLanguage() {
   document.getElementById('copy-btn').textContent = t.copyBtn;
   document.getElementById('footer-text').textContent = t.footerText;
 }
+
+function toggleLanguage() {
+  applyLanguage(currentLang === 'en' ? 'ar' : 'en');
+}
+
+(function initAuraEmbed() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('embed') === 'aura' || window.self !== window.top) {
+      document.body.classList.add('aura-embed');
+    }
+  } catch (e) {
+    document.body.classList.add('aura-embed');
+  }
+  window.addEventListener('message', function(event) {
+    if (!event.data || event.data.type !== 'AURA_LANG_CHANGE') return;
+    if (event.origin) {
+      try {
+        const host = new URL(event.origin).hostname.toLowerCase();
+        const trusted = host === 'axiomid.app' || host === 'www.axiomid.app' || host.endsWith('.axiomid.app') || host === 'localhost' || host === '127.0.0.1';
+        if (!trusted) return;
+      } catch (e) {
+        return;
+      }
+    }
+    if (typeof event.data.lang === 'string') {
+      applyLanguage(event.data.lang);
+    }
+  });
+})();
 
 // Initial setup
 renderTools();
@@ -621,7 +661,11 @@ export default {
     }
     if (url.pathname === "/" || url.pathname === "/console") {
       return new Response(PAGE_HTML, {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": "frame-ancestors 'self' https://axiomid.app https://*.axiomid.app",
+          "X-Content-Type-Options": "nosniff",
+        },
       });
     }
     if (request.method === "POST") {
