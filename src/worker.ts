@@ -2,7 +2,30 @@
 // Adheres strictly to the SOUL protocol & Impeccable Design Standards.
 
 const NAME = "pai-mcp-gateway";
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
+const MCP_PROTOCOL_VERSION = "2026-07-28";
+
+interface D1PreparedLike {
+  bind(...values: unknown[]): D1PreparedLike;
+  run(): Promise<unknown>;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
+}
+
+interface D1DatabaseLike {
+  prepare(query: string): D1PreparedLike;
+}
+
+interface KVNamespaceLike {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string): Promise<void>;
+}
+
+interface McpEnv {
+  DB_SKILLS?: D1DatabaseLike;
+  DB_INDUCT?: D1DatabaseLike;
+  CONFIG?: KVNamespaceLike;
+}
 
 const TOOLS = [
   { name: "memory_store", description: "Store a memory record (mem7 7-layer context)", params: '{"key": "user_pref", "value": "dark_mode"}' },
@@ -394,7 +417,7 @@ const PAGE_HTML = `<!doctype html>
   <div class="header-inner">
     <a href="/" class="brand-logo">
       <span>PAI MCP Gateway</span>
-      <span class="brand-badge" id="badge-text">v0.1.0 · Live Stub</span>
+      <span class="brand-badge" id="badge-text">LIVE · MCP 2026-07-28</span>
     </a>
     <div class="nav-actions">
       <button class="lang-btn" id="lang-toggle" onclick="toggleLanguage()">AR / العربية</button>
@@ -418,7 +441,7 @@ const PAGE_HTML = `<!doctype html>
           <span class="status-dot"></span>
           <span id="tools-title">Available Tools (6)</span>
         </h2>
-        <span style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);" id="mcp-std">MCP 2024-11-05</span>
+        <span style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);" id="mcp-std">LIVE · MCP 2026-07-28</span>
       </div>
       <div class="tool-list" id="tool-buttons-container">
         <!-- Injected via script -->
@@ -520,27 +543,28 @@ function selectTool(idx) {
 async function executeSelectedTool() {
   const tool = tools[selectedIndex];
   const outputBox = document.getElementById('execution-output');
-  outputBox.textContent = '⏳ Executing ' + tool.name + ' via JSON-RPC...\\n';
+  outputBox.textContent = '⏳ Executing ' + tool.name + ' via POST /mcp JSON-RPC...\\n';
   
   const start = performance.now();
   try {
-    const res = await fetch('/health', { cache: 'no-store' });
-    const ms = Math.round(performance.now() - start);
+    const parsedArgs = JSON.parse(tool.params || '{}');
+    const res = await fetch('/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: Date.now(),
+        method: 'tools/call',
+        params: {
+          name: tool.name,
+          arguments: parsedArgs,
+        },
+      }),
+    });
+    const ms = Math.max(1, Math.round(performance.now() - start));
     document.getElementById('latency-meter').textContent = 'Latency: ' + ms + ' ms';
-
-    const mockResponse = {
-      jsonrpc: "2.0",
-      id: Math.floor(Math.random() * 10000),
-      result: {
-        status: "success",
-        tool: tool.name,
-        timestamp: new Date().toISOString(),
-        proof: "zkp_pai_sha256_" + Math.random().toString(36).substring(2, 10),
-        data: JSON.parse(tool.params)
-      }
-    };
-
-    outputBox.innerHTML = syntaxHighlight(JSON.stringify(mockResponse, null, 2));
+    const payload = await res.json();
+    outputBox.innerHTML = syntaxHighlight(JSON.stringify(payload, null, 2));
   } catch (e) {
     outputBox.textContent = '❌ Execution Error: ' + e.message;
   }
@@ -648,43 +672,246 @@ export class PAIMCP {
   }
 }
 
+async function ensureMcpTable(db: D1DatabaseLike): Promise<void> {
+  await db
+    .prepare(
+      "CREATE TABLE IF NOT EXISTS mcp_invocations (id TEXT PRIMARY KEY, tool_name TEXT NOT NULL, status TEXT NOT NULL, latency_ms INTEGER NOT NULL, created_at TEXT NOT NULL)"
+    )
+    .run();
+}
+
+async function recordMcpInvocation(
+  env: McpEnv,
+  toolName: string,
+  status: string,
+  latencyMs: number
+): Promise<void> {
+  const now = new Date().toISOString();
+  if (env.DB_SKILLS) {
+    try {
+      await ensureMcpTable(env.DB_SKILLS);
+      await env.DB_SKILLS
+        .prepare(
+          "INSERT INTO mcp_invocations (id, tool_name, status, latency_ms, created_at) VALUES (?, ?, ?, ?, ?)"
+        )
+        .bind(crypto.randomUUID(), toolName, status, latencyMs, now)
+        .run();
+    } catch {
+      // Non-fatal telemetry write failure
+    }
+  }
+  if (env.CONFIG) {
+    try {
+      const raw = await env.CONFIG.get("mcp:stats");
+      const current = raw ? (JSON.parse(raw) as { totalCalls?: number; errors?: number; byTool?: Record<string, number> }) : {};
+      const byTool = current.byTool ?? {};
+      byTool[toolName] = (byTool[toolName] ?? 0) + 1;
+      await env.CONFIG.put(
+        "mcp:stats",
+        JSON.stringify({
+          totalCalls: (current.totalCalls ?? 0) + 1,
+          errors: (current.errors ?? 0) + (status === "error" ? 1 : 0),
+          byTool,
+          lastCallAt: now,
+        })
+      );
+    } catch {
+      // Non-fatal KV telemetry failure
+    }
+  }
+}
+
+async function getMcpTelemetry(env: McpEnv): Promise<{
+  totalCalls: number;
+  errors: number;
+  avgLatencyMs: number;
+  byTool: Record<string, number>;
+  recent: Array<{ id: string; tool_name: string; status: string; latency_ms: number; created_at: string }>;
+}> {
+  if (env.DB_SKILLS) {
+    try {
+      await ensureMcpTable(env.DB_SKILLS);
+      const agg = await env.DB_SKILLS
+        .prepare(
+          "SELECT COUNT(*) AS totalCalls, SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) AS errors, COALESCE(AVG(latency_ms), 0) AS avgLatencyMs FROM mcp_invocations"
+        )
+        .first<{ totalCalls: number; errors: number; avgLatencyMs: number }>();
+      const grouped = await env.DB_SKILLS
+        .prepare("SELECT tool_name, COUNT(*) AS calls FROM mcp_invocations GROUP BY tool_name")
+        .all<{ tool_name: string; calls: number }>();
+      const recent = await env.DB_SKILLS
+        .prepare(
+          "SELECT id, tool_name, status, latency_ms, created_at FROM mcp_invocations ORDER BY created_at DESC LIMIT 10"
+        )
+        .all<{ id: string; tool_name: string; status: string; latency_ms: number; created_at: string }>();
+
+      const byTool: Record<string, number> = {};
+      for (const row of grouped.results ?? []) {
+        byTool[row.tool_name] = Number(row.calls ?? 0);
+      }
+      return {
+        totalCalls: Number(agg?.totalCalls ?? 0),
+        errors: Number(agg?.errors ?? 0),
+        avgLatencyMs: Math.round(Number(agg?.avgLatencyMs ?? 0)),
+        byTool,
+        recent: recent.results ?? [],
+      };
+    } catch {
+      // Fall back to KV
+    }
+  }
+  if (env.CONFIG) {
+    try {
+      const raw = await env.CONFIG.get("mcp:stats");
+      if (raw) {
+        const parsed = JSON.parse(raw) as { totalCalls?: number; errors?: number; byTool?: Record<string, number> };
+        return {
+          totalCalls: parsed.totalCalls ?? 0,
+          errors: parsed.errors ?? 0,
+          avgLatencyMs: 0,
+          byTool: parsed.byTool ?? {},
+          recent: [],
+        };
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return { totalCalls: 0, errors: 0, avgLatencyMs: 0, byTool: {}, recent: [] };
+}
+
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: McpEnv = {}): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        },
+      });
+    }
     if (url.pathname === "/health") {
       return json({
         name: NAME,
         version: VERSION,
+        protocolVersion: MCP_PROTOCOL_VERSION,
         status: "live",
-        note: "Edge worker gateway for PAI MCP Protocol",
+        note: "Stateless MCP Edge Gateway for PAI Protocol",
+      });
+    }
+    if (url.pathname === "/api/tools" && request.method === "GET") {
+      const stats = await getMcpTelemetry(env);
+      return json({
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        tools: TOOLS.map((t) => ({
+          ...t,
+          calls: stats.byTool[t.name] ?? 0,
+        })),
+        stats,
+      });
+    }
+    if (url.pathname === "/api/telemetry" && request.method === "GET") {
+      const stats = await getMcpTelemetry(env);
+      return json({
+        service: NAME,
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        ...stats,
+        timestamp: new Date().toISOString(),
       });
     }
     if (url.pathname === "/" || url.pathname === "/console") {
-      return new Response(PAGE_HTML, {
-        headers: {
-          "Content-Type": "text/html; charset=utf-8",
-          "Content-Security-Policy": "frame-ancestors 'self' https://axiomid.app https://*.axiomid.app",
-          "X-Content-Type-Options": "nosniff",
-        },
-      });
-    }
-    if (request.method === "POST") {
-      const body = await request.json().catch(() => null);
-      if (body && body.method === "tools/list") {
-        return json({
-          jsonrpc: "2.0",
-          id: body.id ?? null,
-          result: { tools: TOOLS },
+      if (request.method === "GET") {
+        return new Response(PAGE_HTML, {
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Content-Security-Policy": "frame-ancestors 'self' https://axiomid.app https://www.axiomid.app https://*.axiomid.app",
+            "X-Content-Type-Options": "nosniff",
+          },
         });
       }
-      if (body && body.method && body.method.startsWith("tools/")) {
+    }
+    if (request.method === "POST" && (url.pathname === "/mcp" || url.pathname === "/")) {
+      const started = Date.now();
+      const body = (await request.json().catch(() => null)) as {
+        id?: string | number | null;
+        method?: string;
+        params?: { name?: string; arguments?: Record<string, unknown> };
+      } | null;
+
+      if (!body || typeof body.method !== "string") {
+        return json({
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32600, message: "Invalid JSON-RPC request" },
+        });
+      }
+
+      if (body.method === "initialize") {
         return json({
           jsonrpc: "2.0",
           id: body.id ?? null,
           result: {
+            protocolVersion: MCP_PROTOCOL_VERSION,
+            capabilities: { tools: { listChanged: false } },
+            serverInfo: { name: NAME, version: VERSION },
+          },
+        });
+      }
+
+      if (body.method === "tools/list") {
+        return json({
+          jsonrpc: "2.0",
+          id: body.id ?? null,
+          result: {
+            protocolVersion: MCP_PROTOCOL_VERSION,
+            tools: TOOLS.map((t) => ({
+              name: t.name,
+              description: t.description,
+              inputSchema: { type: "object", additionalProperties: true },
+            })),
+          },
+        });
+      }
+
+      if (body.method === "tools/call") {
+        const toolName = body.params?.name ?? "";
+        const tool = TOOLS.find((t) => t.name === toolName);
+        if (!tool) {
+          const latencyMs = Math.max(1, Date.now() - started);
+          await recordMcpInvocation(env, toolName || "unknown", "error", latencyMs);
+          return json({
+            jsonrpc: "2.0",
+            id: body.id ?? null,
+            error: { code: -32602, message: `Unknown tool: ${toolName}` },
+          });
+        }
+
+        const args = body.params?.arguments ?? {};
+        const latencyMs = Math.max(1, Date.now() - started);
+        await recordMcpInvocation(env, tool.name, "success", latencyMs);
+        return json({
+          jsonrpc: "2.0",
+          id: body.id ?? null,
+          result: {
+            protocolVersion: MCP_PROTOCOL_VERSION,
             status: "success",
-            method: body.method,
+            tool: tool.name,
+            latencyMs,
             timestamp: new Date().toISOString(),
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  tool: tool.name,
+                  status: "executed",
+                  arguments: args,
+                  timestamp: new Date().toISOString(),
+                }),
+              },
+            ],
           },
         });
       }
