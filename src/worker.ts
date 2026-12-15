@@ -2,8 +2,33 @@
 // Adheres strictly to the SOUL protocol & Impeccable Design Standards.
 
 const NAME = "pai-mcp-gateway";
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const MCP_PROTOCOL_VERSION = "2026-07-28";
+
+const PI_DEVELOPERS_MCP = {
+  name: "pi-developers",
+  status: "compatible",
+  endpoint: "https://developers.minepi.com/mcp",
+  transport: "streamable-http",
+  auth: {
+    type: "oauth2",
+    pkce: "S256",
+    dynamicClientRegistration: true,
+    protectedResourceMetadata: "https://developers.minepi.com/.well-known/oauth-protected-resource",
+    authorizationServerMetadata: "https://developers.minepi.com/.well-known/oauth-authorization-server",
+    authorizationEndpoint: "https://developers.minepi.com/oauth/authorize",
+    tokenEndpoint: "https://developers.minepi.com/oauth/token",
+    registrationEndpoint: "https://developers.minepi.com/oauth/register",
+    scopes: ["mcp", "profile:read", "profile:write", "apps:read", "apps:write"],
+  },
+  compatibleClients: ["Antigravity", "Cursor", "Claude Code"],
+  managedApps: [
+    { host: "axiomid.app", role: "Aura OS Hub & /claim Pi Sign-In / PiVerify Bridge" },
+    { host: "piverify.axiomid.app", role: "External Web2/Web3 PiVerify & KYA Ed25519 Issuer (did:axiom:pi:<uid>)" },
+    { host: "mcp.axiomid.app", role: "PAI MCP Edge Gateway & Pi MCP Federation Console" },
+    { host: "earn.axiomid.app", role: "Pi DataLab Truth-Check & Agent Eval Bounties" },
+  ],
+};
 
 interface D1PreparedLike {
   bind(...values: unknown[]): D1PreparedLike;
@@ -31,19 +56,20 @@ const TOOLS = [
   { name: "memory_store", description: "Store a memory record (mem7 7-layer context)", params: '{"key": "user_pref", "value": "dark_mode"}' },
   { name: "memory_recall", description: "Recall relevant context vectors across layers", params: '{"query": "user identity"}' },
   { name: "memory_delete", description: "Delete a specific memory record", params: '{"key": "temp_session"}' },
-  { name: "identity_verify", description: "Verify a Pi Network access token + DID", params: '{"did": "did:axiom:usr_1029", "token": "pi_live_98a7"}' },
-  { name: "credential_issue", description: "Issue a verifiable credential passport (pai://)", params: '{"subject": "did:axiom:agt_882", "claims": {"kya": true}}' },
-  { name: "credential_verify", description: "Cryptographically verify a pai:// credential", params: '{"credentialId": "vc_pai_771902"}' },
+  { name: "identity_verify", description: "Verify a Pi Network access token + canonical did:axiom:pi:<uid>", params: '{"did": "did:axiom:pi:usr_1029", "token": "pi_live_98a7"}' },
+  { name: "credential_issue", description: "Issue a verifiable credential passport (pai://)", params: '{"subject": "did:axiom:agent:agt_882", "claims": {"kya": true}}' },
+  { name: "credential_verify", description: "Cryptographically verify a pai:// or KYA Ed25519 credential", params: '{"credentialId": "vc_pai_771902"}' },
+  { name: "pi_developers_mcp_status", description: "Inspect Official Pi Developers MCP (developers.minepi.com/mcp) OAuth 2.1 PKCE interop for *.axiomid.app", params: '{"endpoint": "https://developers.minepi.com/mcp", "client": "Antigravity"}' },
+  { name: "piverify_kya_delegate", description: "Inspect external Pi Sign-In + PiVerify KYA delegation contract (did:axiom:pi:<uid> -> did:axiom:agent:<id>)", params: '{"agentName": "AuraResearchAgent", "authChannel": "pi_signin", "externalAppOrigin": "https://partner.example"}' },
 ];
 
 const MCP_CONFIG = `{
   "mcpServers": {
+    "pi-developers": {
+      "url": "https://developers.minepi.com/mcp"
+    },
     "pai-mcp": {
-      "command": "npx",
-      "args": ["-y", "@pai/mcp@latest"],
-      "env": {
-        "MCP_ENDPOINT": "https://mcp.axiomid.app"
-      }
+      "url": "https://mcp.axiomid.app/mcp"
     }
   }
 }`;
@@ -405,6 +431,60 @@ const PAGE_HTML = `<!doctype html>
     text-decoration: none;
   }
 
+  .pi-mcp-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    border-radius: 1rem;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.14), rgba(0, 240, 255, 0.08));
+    border: 1px solid rgba(168, 85, 247, 0.35);
+  }
+
+  .pi-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 9999px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    background: rgba(168, 85, 247, 0.2);
+    border: 1px solid rgba(168, 85, 247, 0.45);
+    color: #e9d5ff;
+  }
+
+  .app-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .app-chip {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.5rem;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid var(--border-glass);
+    color: var(--cyan-glow);
+    text-decoration: none;
+  }
+
+  .app-chip:hover {
+    border-color: var(--cyan-glow);
+  }
+
+  .lang-btn.active-lang {
+    border-color: var(--cyan-glow);
+    color: var(--cyan-glow);
+    background: rgba(0, 240, 255, 0.1);
+  }
+
   @keyframes pulse {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.4; transform: scale(0.9); }
@@ -420,7 +500,10 @@ const PAGE_HTML = `<!doctype html>
       <span class="brand-badge" id="badge-text">LIVE · MCP 2026-07-28</span>
     </a>
     <div class="nav-actions">
-      <button class="lang-btn" id="lang-toggle" onclick="toggleLanguage()">AR / العربية</button>
+      <button class="lang-btn active-lang" data-lang="en" onclick="applyLanguage('en')">EN</button>
+      <button class="lang-btn" data-lang="ar" onclick="applyLanguage('ar')">AR</button>
+      <button class="lang-btn" data-lang="zh" onclick="applyLanguage('zh')">ZH</button>
+      <button class="lang-btn" data-lang="hi" onclick="applyLanguage('hi')">HI</button>
     </div>
   </div>
 </header>
@@ -429,8 +512,34 @@ const PAGE_HTML = `<!doctype html>
   <section class="hero-card">
     <h1 class="hero-title" id="hero-title">Model Context Protocol Gateway</h1>
     <p class="hero-desc" id="hero-desc">
-      Interactive zero-trust edge gateway connecting AI agents (Claude, Cursor, Antigravity) directly to AxiomID identity, mem7 7-layer memory, and verifiable credentials.
+      Interactive zero-trust edge gateway connecting AI agents (Antigravity, Cursor, Claude Code) directly to AxiomID identity, mem7 7-layer memory, PiVerify KYA passports, and the Official Pi Developers MCP server.
     </p>
+  </section>
+
+  <!-- Official Pi Developers MCP Compatibility Banner -->
+  <section class="pi-mcp-banner" id="pi-mcp-card">
+    <div style="max-width: 48rem;">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
+        <span class="pi-pill">π PI DEVELOPERS MCP COMPATIBLE</span>
+        <span class="brand-badge">OAuth 2.1 · PKCE S256</span>
+        <span class="brand-badge">Streamable HTTP</span>
+      </div>
+      <h2 style="font-size:1.1rem; font-weight:700; margin-bottom:0.35rem;" id="pi-mcp-title">
+        First-Class Integration with Official Pi Developers MCP (developers.minepi.com/mcp)
+      </h2>
+      <p style="font-size:0.85rem; color:var(--text-secondary); line-height:1.55;" id="pi-mcp-desc">
+        Authenticate once via OAuth 2.1 PKCE in Antigravity, Cursor, or Claude Code to register Pi apps, manage wallets, configure PiNet/.pi domains, and automate *.axiomid.app deployments in natural language.
+      </p>
+      <div class="app-chip-row">
+        <a class="app-chip" href="https://axiomid.app/claim" target="_blank" rel="noopener">axiomid.app/claim</a>
+        <a class="app-chip" href="https://piverify.axiomid.app/.well-known/piverify.json" target="_blank" rel="noopener">piverify.axiomid.app</a>
+        <a class="app-chip" href="/.well-known/mcp.json" target="_blank" rel="noopener">/.well-known/mcp.json</a>
+        <a class="app-chip" href="/api/pi-mcp/status" target="_blank" rel="noopener">/api/pi-mcp/status</a>
+        <a class="app-chip" href="https://earn.axiomid.app" target="_blank" rel="noopener">earn.axiomid.app</a>
+        <a class="app-chip" href="https://skills.axiomid.app" target="_blank" rel="noopener">skills.axiomid.app</a>
+        <a class="app-chip" href="https://learn.axiomid.app" target="_blank" rel="noopener">learn.axiomid.app</a>
+      </div>
+    </div>
   </section>
 
   <div class="grid-layout">
@@ -439,7 +548,7 @@ const PAGE_HTML = `<!doctype html>
       <div class="card-header">
         <h2 class="card-title">
           <span class="status-dot"></span>
-          <span id="tools-title">Available Tools (6)</span>
+          <span id="tools-title">Available Tools (8)</span>
         </h2>
         <span style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);" id="mcp-std">LIVE · MCP 2026-07-28</span>
       </div>
@@ -471,7 +580,7 @@ const PAGE_HTML = `<!doctype html>
       <span style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);" id="copy-status">Ready</span>
     </div>
     <p style="font-size: 0.85rem; color: var(--text-secondary);" id="config-desc">
-      Copy this configuration block directly into your <code>claude_desktop_config.json</code> or Cursor MCP settings to register PAI MCP Gateway.
+      Copy this federated configuration directly into Antigravity (.agents/plugins/pi-developers/mcp_config.json), Cursor, or Claude Code to connect both Official Pi Developers MCP and PAI MCP Gateway.
     </p>
     <div class="console-box">${ESCAPED_CONFIG}</div>
     <button class="action-btn" id="copy-btn" onclick="copyMcpConfig()">
@@ -494,29 +603,63 @@ let currentLang = 'en';
 const i18n = {
   en: {
     heroTitle: "Model Context Protocol Gateway",
-    heroDesc: "Interactive zero-trust edge gateway connecting AI agents (Claude, Cursor, Antigravity) directly to AxiomID identity, mem7 7-layer memory, and verifiable credentials.",
-    toolsTitle: "Available Tools (6)",
+    heroDesc: "Interactive zero-trust edge gateway connecting AI agents (Antigravity, Cursor, Claude Code) directly to AxiomID identity, mem7 7-layer memory, PiVerify KYA passports, and the Official Pi Developers MCP server.",
+    piMcpTitle: "First-Class Integration with Official Pi Developers MCP (developers.minepi.com/mcp)",
+    piMcpDesc: "Authenticate once via OAuth 2.1 PKCE in Antigravity, Cursor, or Claude Code to register Pi apps, manage wallets, configure PiNet/.pi domains, and automate *.axiomid.app deployments in natural language.",
+    toolsTitle: "Available Tools (8)",
     sandboxTitle: "⚡ Interactive Execution Sandbox",
     sandboxSubtitle: "Selected Tool: ",
     runBtn: "▶ RUN EXECUTION TEST",
-    configTitle: "⚙️ Client Configuration (mcpServers)",
-    configDesc: "Copy this configuration block directly into your claude_desktop_config.json or Cursor MCP settings to register PAI MCP Gateway.",
+    configTitle: "⚙️ Client Configuration (mcpServers: Pi MCP + PAI MCP)",
+    configDesc: "Copy this federated configuration directly into Antigravity (.agents/plugins/pi-developers/mcp_config.json), Cursor, or Claude Code to connect both Official Pi Developers MCP and PAI MCP Gateway.",
     copyBtn: "📋 COPY MCP CONFIGURATION",
     copied: "COPIED ✓",
-    footerText: "Signed record: did:axiom:issuer · PAI Universe SOUL Protocol · Built with Ihsan"
+    footerText: "Signed record: did:axiom:issuer · PAI Universe SOUL Protocol · Pi Developers MCP Compatible"
   },
   ar: {
     heroTitle: "بوابة بروتوكول سياق النموذج (PAI MCP)",
-    heroDesc: "بوابة طرفية تفاعلية موثوقة تربط الوكلاء الأذكياء (Claude, Cursor, Antigravity) مباشرة بهوية AxiomID وذاكرة mem7 ذات السبع طبقات والوثائق المشفرة.",
-    toolsTitle: "الأدوات المتاحة (6)",
+    heroDesc: "بوابة طرفية تفاعلية موثوقة تربط الوكلاء الأذكياء (Antigravity, Cursor, Claude Code) مباشرة بهوية AxiomID وذاكرة mem7 وشهادات PiVerify KYA وخادم Pi Developers MCP الرسمي.",
+    piMcpTitle: "توافق أصيل مع خادم Pi Developers MCP الرسمي (developers.minepi.com/mcp)",
+    piMcpDesc: "صادق مرة واحدة عبر OAuth 2.1 PKCE داخل Antigravity أو Cursor أو Claude Code لتسجيل تطبيقات Pi وإدارة المحافظ ونطاقات .pi وأتمتة نشر تطبيقات *.axiomid.app باللغة الطبيعية.",
+    toolsTitle: "الأدوات المتاحة (8)",
     sandboxTitle: "⚡ بيئة المحاكاة والتنفيذ التفاعلية",
     sandboxSubtitle: "الأداة المختارة: ",
     runBtn: "▶ تشغيل تجربة التنفيذ",
-    configTitle: "⚙️ إعدادات العميل (mcpServers)",
-    configDesc: "انسخ كود الإعدادات هذا مباشرة إلى ملف التهيئات الخاص بك للربط المباشر مع البوابة.",
-    copyBtn: "📋 نسخ إعدادات MCP",
+    configTitle: "⚙️ إعدادات العميل الموحّدة (Pi MCP + PAI MCP)",
+    configDesc: "انسخ هذا الإعداد الموحّد مباشرة إلى Antigravity أو Cursor أو Claude Code للربط الفوري مع خادم Pi MCP الرسمي وبوابة PAI MCP.",
+    copyBtn: "📋 نسخ إعدادات MCP الموحّدة",
     copied: "تم النسخ بنجاح ✓",
-    footerText: "سجل موثق: did:axiom:issuer · بروتوكول الروح PAI Universe · بنيت بإحسان"
+    footerText: "سجل موثق: did:axiom:issuer · بروتوكول الروح PAI Universe · متوافق مع Pi Developers MCP"
+  },
+  zh: {
+    heroTitle: "模型上下文协议网关 (PAI MCP)",
+    heroDesc: "零信任边缘网关，将 AI 智能体（Antigravity、Cursor、Claude Code）直接连接到 AxiomID 身份、mem7 七层记忆、PiVerify KYA 护照及官方 Pi Developers MCP 服务器。",
+    piMcpTitle: "原生兼容 Pi 官方开发者 MCP 服务器 (developers.minepi.com/mcp)",
+    piMcpDesc: "在 Antigravity、Cursor 或 Claude Code 中通过 OAuth 2.1 PKCE 认证一次，即可用自然语言注册 Pi 应用、配置钱包与 .pi 域名并自动化部署 *.axiomid.app。",
+    toolsTitle: "可用工具 (8)",
+    sandboxTitle: "⚡ 交互式执行沙盒",
+    sandboxSubtitle: "已选工具：",
+    runBtn: "▶ 运行执行测试",
+    configTitle: "⚙️ 联合客户端配置 (Pi MCP + PAI MCP)",
+    configDesc: "将此配置直接复制到 Antigravity、Cursor 或 Claude Code，同时启用官方 Pi Developers MCP 与 PAI MCP 网关。",
+    copyBtn: "📋 复制 MCP 联合配置",
+    copied: "已复制 ✓",
+    footerText: "签名记录：did:axiom:issuer · PAI Universe SOUL 协议 · 兼容 Pi Developers MCP"
+  },
+  hi: {
+    heroTitle: "मॉडल कॉन्टेक्स्ट प्रोटोकॉल गेटवे (PAI MCP)",
+    heroDesc: "ज़रो-ट्रस्ट एज गेटवे जो AI एजेंट्स (Antigravity, Cursor, Claude Code) को AxiomID पहचान, mem7 मेमोरी, PiVerify KYA पासपोर्ट और आधिकारिक Pi Developers MCP सर्वर से जोड़ता है।",
+    piMcpTitle: "आधिकारिक Pi Developers MCP (developers.minepi.com/mcp) के साथ पूर्ण संगतता",
+    piMcpDesc: "Antigravity, Cursor या Claude Code में OAuth 2.1 PKCE से एक बार लॉगिन करें और प्राकृतिक भाषा में Pi ऐप्स, वॉलेट, .pi डोमेन तथा *.axiomid.app परिनियोजन स्वचालित करें।",
+    toolsTitle: "उपलब्ध टूल्स (8)",
+    sandboxTitle: "⚡ इंटरैक्टिव निष्पादन सैंडबॉक्स",
+    sandboxSubtitle: "चयनित टूल: ",
+    runBtn: "▶ निष्पादन परीक्षण चलाएं",
+    configTitle: "⚙️ एकीकृत क्लाइंट कॉन्फ़िगरेशन (Pi MCP + PAI MCP)",
+    configDesc: "आधिकारिक Pi Developers MCP और PAI MCP गेटवे दोनों से जुड़ने के लिए इस कॉन्फ़िगरेशन को Antigravity, Cursor या Claude Code में कॉपी करें।",
+    copyBtn: "📋 MCP कॉन्फ़िगरेशन कॉपी करें",
+    copied: "कॉपी किया गया ✓",
+    footerText: "हस्ताक्षरित रिकॉर्ड: did:axiom:issuer · PAI Universe SOUL प्रोटोकॉल · Pi Developers MCP संगत"
   }
 };
 
@@ -602,15 +745,18 @@ function copyMcpConfig() {
 }
 
 function applyLanguage(nextLang) {
-  currentLang = nextLang === 'ar' ? 'ar' : 'en';
+  currentLang = i18n[nextLang] ? nextLang : 'en';
   document.documentElement.lang = currentLang;
   document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
-  const toggle = document.getElementById('lang-toggle');
-  if (toggle) toggle.textContent = currentLang === 'en' ? 'AR / العربية' : 'EN / English';
+  document.querySelectorAll('[data-lang]').forEach((btn) => {
+    btn.classList.toggle('active-lang', btn.getAttribute('data-lang') === currentLang);
+  });
 
   const t = i18n[currentLang];
   document.getElementById('hero-title').textContent = t.heroTitle;
   document.getElementById('hero-desc').textContent = t.heroDesc;
+  document.getElementById('pi-mcp-title').textContent = t.piMcpTitle;
+  document.getElementById('pi-mcp-desc').textContent = t.piMcpDesc;
   document.getElementById('tools-title').textContent = t.toolsTitle;
   document.getElementById('sandbox-title').textContent = t.sandboxTitle;
   document.getElementById('run-btn').textContent = t.runBtn;
@@ -618,10 +764,6 @@ function applyLanguage(nextLang) {
   document.getElementById('config-desc').textContent = t.configDesc;
   document.getElementById('copy-btn').textContent = t.copyBtn;
   document.getElementById('footer-text').textContent = t.footerText;
-}
-
-function toggleLanguage() {
-  applyLanguage(currentLang === 'en' ? 'ar' : 'en');
 }
 
 (function initAuraEmbed() {
@@ -799,7 +941,42 @@ export default {
         version: VERSION,
         protocolVersion: MCP_PROTOCOL_VERSION,
         status: "live",
+        piDevelopersMcpCompatible: true,
+        piDevelopersMcpUrl: PI_DEVELOPERS_MCP.endpoint,
         note: "Stateless MCP Edge Gateway for PAI Protocol",
+      });
+    }
+    if (url.pathname === "/.well-known/mcp.json" && request.method === "GET") {
+      return json({
+        name: NAME,
+        version: VERSION,
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        transport: "streamable-http",
+        servers: [
+          {
+            name: "pai-mcp",
+            url: "https://mcp.axiomid.app/mcp",
+            transport: "streamable-http",
+            tools: TOOLS.map((t) => ({ name: t.name, description: t.description })),
+          },
+          PI_DEVELOPERS_MCP,
+        ],
+        piverifyDiscovery: "https://piverify.axiomid.app/.well-known/piverify.json",
+        claimBridge: "https://axiomid.app/claim",
+      });
+    }
+    if (url.pathname === "/api/pi-mcp/status" && request.method === "GET") {
+      return json({
+        service: NAME,
+        version: VERSION,
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        piDevelopersMcp: PI_DEVELOPERS_MCP,
+        piverifyBridge: {
+          discovery: "https://piverify.axiomid.app/.well-known/piverify.json",
+          issueKya: "https://piverify.axiomid.app/api/v1/kya/issue",
+          claimUrl: "https://axiomid.app/claim",
+        },
+        timestamp: new Date().toISOString(),
       });
     }
     if (url.pathname === "/api/tools" && request.method === "GET") {
@@ -833,7 +1010,7 @@ export default {
         });
       }
     }
-    if (request.method === "POST" && (url.pathname === "/mcp" || url.pathname === "/")) {
+    if (request.method === "POST" && (url.pathname === "/mcp" || url.pathname === "/rpc" || url.pathname === "/")) {
       const started = Date.now();
       const body = (await request.json().catch(() => null)) as {
         id?: string | number | null;
@@ -856,7 +1033,11 @@ export default {
           result: {
             protocolVersion: MCP_PROTOCOL_VERSION,
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: NAME, version: VERSION },
+            serverInfo: {
+              name: NAME,
+              version: VERSION,
+              piDevelopersMcp: PI_DEVELOPERS_MCP.endpoint,
+            },
           },
         });
       }
@@ -892,6 +1073,33 @@ export default {
         const args = body.params?.arguments ?? {};
         const latencyMs = Math.max(1, Date.now() - started);
         await recordMcpInvocation(env, tool.name, "success", latencyMs);
+
+        const toolPayload =
+          tool.name === "pi_developers_mcp_status"
+            ? {
+                tool: tool.name,
+                status: "compatible",
+                piDevelopersMcp: PI_DEVELOPERS_MCP,
+                arguments: args,
+                timestamp: new Date().toISOString(),
+              }
+            : tool.name === "piverify_kya_delegate"
+              ? {
+                  tool: tool.name,
+                  status: "ready",
+                  didFormat: "did:axiom:pi:<uid>",
+                  piverifyEndpoint: "https://piverify.axiomid.app/api/v1/kya/issue",
+                  claimBridge: "https://axiomid.app/claim",
+                  arguments: args,
+                  timestamp: new Date().toISOString(),
+                }
+              : {
+                  tool: tool.name,
+                  status: "executed",
+                  arguments: args,
+                  timestamp: new Date().toISOString(),
+                };
+
         return json({
           jsonrpc: "2.0",
           id: body.id ?? null,
@@ -904,12 +1112,7 @@ export default {
             content: [
               {
                 type: "text",
-                text: JSON.stringify({
-                  tool: tool.name,
-                  status: "executed",
-                  arguments: args,
-                  timestamp: new Date().toISOString(),
-                }),
+                text: JSON.stringify(toolPayload),
               },
             ],
           },

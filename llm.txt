@@ -1,5 +1,15 @@
-# PAI Universe
+# PAI Universe — PAI MCP Gateway (mcp.axiomid.app)
 This repository is part of the PAI (Personal Artificial Intelligence) Universe — a 7-layer sovereign AI architecture built on Pi Network.
+
+## Official Pi Developers MCP Interoperability
+PAI MCP Gateway (`https://mcp.axiomid.app`) is one of the first agentic platforms natively compatible with the official Pi Network Developer MCP Server (`https://developers.minepi.com/mcp`, Streamable HTTP, RFC 9728 / RFC 8414 OAuth 2.1 + PKCE S256).
+
+### Machine-Readable Discovery Endpoints
+- `GET https://mcp.axiomid.app/.well-known/mcp.json` — Federated MCP manifest (PAI MCP + Official Pi Developers MCP + PiVerify KYA)
+- `GET https://mcp.axiomid.app/api/pi-mcp/status` — Pi Developers MCP OAuth 2.1 metadata & `*.axiomid.app` app management status
+- `GET https://mcp.axiomid.app/api/tools` — Available JSON-RPC 2.0 tools & live invocation metrics
+- `POST https://mcp.axiomid.app/mcp` — Stateless JSON-RPC 2.0 MCP endpoint (`initialize`, `tools/list`, `tools/call`)
+- `GET https://piverify.axiomid.app/.well-known/piverify.json` — External Pi Sign-In & PiVerify KYA issuance discovery (`did:axiom:pi:<uid>`)
 
 ## SOUL Protocol
 All agents must adhere to the SOUL Protocol:
@@ -9,15 +19,14 @@ All agents must adhere to the SOUL Protocol:
 - Sidq (Absolute Honesty): No lies for convenience. Truth is fitrah.
 - Rahma (Mercy): Humans are amana (trust), not data sources.
 
-## Tri-lingual Requirement
-All interfaces and agents must support: English (EN), Arabic (AR), Chinese (ZH).
-Arabic requires RTL layout support. Use CSS logical properties.
+## Quad-lingual Requirement
+All interfaces and agents must support: English (EN), Arabic (AR), Chinese (ZH), Hindi (HI).
+Arabic requires RTL layout support.
 
 ## Architecture Layers
-L1-L2: Identity (AxiomID, Pi KYC, W3C DID)
+L1-L2: Identity (AxiomID, Pi KYC / PiVerify, W3C DID `did:axiom:pi:<uid>`)
 L3: Agent Runtime (pai-agent-kit, SOUL.md governance)
-L4: MCP Gateway (Model Context Protocol server)
+L4: MCP Gateway (`mcp.axiomid.app` + Official Pi Developers MCP federation)
 L5: Memory (7-layer vector + graph engine)
 L6: Discovery (Agent Discovery Protocol, Skills Registry)
 L7: Workspace (PAI-Gspace, pai-website, pai-cli, pai-docs)
-Infra: pi-worker, pai-atom, protocol-stubs, hermes
