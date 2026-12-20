@@ -90,7 +90,22 @@ const PAGE_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>PAI MCP Gateway — Impeccable Interactive Console</title>
+<meta name="theme-color" content="#030712"/>
+<title>PAI MCP Gateway — Al-Mizan Interactive Console | mcp.axiomid.app</title>
+<meta name="description" content="PAI Universe Model Context Protocol (MCP) Edge Gateway — JSON-RPC 2.0 tool orchestration, Official Pi Developers MCP compatibility, and quad-lingual EN/AR/ZH/HI inspector."/>
+<link rel="canonical" href="https://mcp.axiomid.app/"/>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='32' y2='32' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%239333ea'/%3E%3Cstop offset='50%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%230891b2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='30' height='30' rx='8' fill='url(%23g)'/%3E%3Cpath d='M10.4 11.4L16 16M21.6 11.4L16 16M16 23.2V16' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3Cpolygon points='16,12 19.8,16 16,20 12.2,16' fill='%23fff'/%3E%3C/svg%3E"/>
+<link rel="apple-touch-icon" href="https://www.axiomid.app/icon-192x192.png"/>
+<meta property="og:type" content="website"/>
+<meta property="og:url" content="https://mcp.axiomid.app/"/>
+<meta property="og:site_name" content="PAI MCP Gateway"/>
+<meta property="og:title" content="PAI MCP Gateway — Al-Mizan Interactive Console"/>
+<meta property="og:description" content="Sovereign Model Context Protocol (MCP) edge gateway compatible with Pi Developers MCP, Antigravity, Cursor, and Claude Code."/>
+<meta property="og:image" content="https://www.axiomid.app/api/og?title=PAI%20MCP%20Gateway&amp;domain=mcp.axiomid.app"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="PAI MCP Gateway — Al-Mizan Interactive Console"/>
+<meta name="twitter:description" content="Model Context Protocol (MCP) edge gateway with live JSON-RPC inspection and Pi Developers MCP compatibility."/>
+<meta name="twitter:image" content="https://www.axiomid.app/api/og?title=PAI%20MCP%20Gateway&amp;domain=mcp.axiomid.app"/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
