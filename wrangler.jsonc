@@ -40,8 +40,17 @@
 			"id": "afddf91820ef4e2bba4dbe5007994459"
 		}
 	],
+	"routes": [
+		{
+			"pattern": "mcp.axiomid.app/*",
+			"zone_name": "axiomid.app"
+		}
+	],
 	"observability": {
-		"enabled": true
+		"enabled": true,
+		"traces": {
+			"enabled": true
+		}
 	},
 	"migrations": [
 		{
